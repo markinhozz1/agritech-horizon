@@ -32,19 +32,30 @@ use mod_api::{
     ClientHost, Command, CommandArgumentValue, ConfigPath, Flow, Hooks, Host, HostSide,
     Identifier, InteractionResult, ItemStack, MenuContainer, MenuPart, MenuSlotRulesEvent,
     ModContainer, PlayerDestroyedBlockEvent, RegisterCommandsEvent, Registrar,
-    RegistrationContext, RunModCommandEvent, Screen, ScreenDrawEvent, ScreenEvent, ServerHost,
+    RegistrationContext, RunModCommandEvent, Screen, ScreenDrawV2Event, ScreenEvent, ServerHost,
     ServerStoppingEvent, ServerTickEvent, ServerTickPhase, Text, UseItemOnBlockEvent,
     UseWithoutItemEvent, WorldLifecycleEvent, WorldPhase,
 };
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 const STATE_FILE: &str = "agritechtwo_state.tsv";
+
+#[derive(Default, Clone, Copy)]
+struct LiveUiSnapshot {
+    pct: i32,
+    has_cloche: bool,
+    has_fertilizer: bool,
+    sky_boost: bool,
+    collecting: bool,
+}
 
 #[derive(Default)]
 struct Runtime {
     loaded: bool,
     dirty: bool,
     state: PersistedState,
+    live_ui: BTreeMap<[i32; 3], LiveUiSnapshot>,
     rng_seed: u64,
     tick_count: u64,
 }
@@ -572,11 +583,24 @@ impl BlockEntityPart for PlanterBe {
         })
     }
 
-    fn screen_draw(&self, _: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
-        let progress_pct = event.data.first().copied().unwrap_or(0);
-        let has_cloche = event.data.get(2).copied().unwrap_or(0) != 0;
-        let has_fertilizer = event.data.get(3).copied().unwrap_or(0) != 0;
-        gui_draw::draw_planter(event, progress_pct, has_cloche, has_fertilizer);
+    fn screen_draw_v2(&self, _: &dyn ClientHost, event: &mut ScreenDrawV2Event<'_>) {
+        let live = event.pos.and_then(|pos| with_rt(|rt| rt.live_ui.get(&pos).copied()));
+        let (progress_pct, has_cloche, has_fertilizer) = if let Some(s) = live {
+            (s.pct, s.has_cloche, s.has_fertilizer)
+        } else {
+            (
+                event.data.first().copied().unwrap_or(0),
+                event.data.get(2).copied().unwrap_or(0) != 0,
+                event.data.get(3).copied().unwrap_or(0) != 0,
+            )
+        };
+        gui_draw::draw_planter(
+            event.draw,
+            event.origin,
+            progress_pct,
+            has_cloche,
+            has_fertilizer,
+        );
     }
 
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
@@ -641,6 +665,17 @@ impl BlockEntityPart for PlanterBe {
             });
             event.entity.data[0] = 0;
             event.entity.data[1] = 0;
+            with_rt(|rt| {
+                rt.live_ui.insert(
+                    event.pos,
+                    LiveUiSnapshot {
+                        pct: 0,
+                        has_cloche: cloche_installed_now,
+                        has_fertilizer: fert_opt.is_some(),
+                        ..LiveUiSnapshot::default()
+                    },
+                );
+            });
             if let Some(level) = level_opt {
                 world_display::sync_planter_display(
                     host,
@@ -682,6 +717,17 @@ impl BlockEntityPart for PlanterBe {
         if !is_valid_seed_soil(seed_id_str, soil_id_str) {
             event.entity.data[0] = -1;
             event.entity.data[1] = 0;
+            with_rt(|rt| {
+                rt.live_ui.insert(
+                    event.pos,
+                    LiveUiSnapshot {
+                        pct: -1,
+                        has_cloche: cloche_installed_now,
+                        has_fertilizer: fert_opt.is_some(),
+                        ..LiveUiSnapshot::default()
+                    },
+                );
+            });
             if let Some(level) = level_opt {
                 world_display::sync_planter_display(
                     host,
@@ -726,6 +772,17 @@ impl BlockEntityPart for PlanterBe {
         event.entity.data[1] = growth_stage(pct);
         event.entity.data[2] = i32::from(cloche_installed);
         event.entity.data[3] = i32::from(fert_opt.is_some());
+        with_rt(|rt| {
+            rt.live_ui.insert(
+                event.pos,
+                LiveUiSnapshot {
+                    pct,
+                    has_cloche: cloche_installed,
+                    has_fertilizer: fert_opt.is_some(),
+                    ..LiveUiSnapshot::default()
+                },
+            );
+        });
 
         if let Some(level) = level_opt {
             world_display::sync_planter_display(
@@ -804,10 +861,17 @@ impl BlockEntityPart for RaisedBedBe {
         })
     }
 
-    fn screen_draw(&self, _: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
-        let progress_pct = event.data.first().copied().unwrap_or(0);
-        let sky_boost = event.data.get(2).copied().unwrap_or(0) != 0;
-        gui_draw::draw_raised_bed(event, progress_pct, sky_boost);
+    fn screen_draw_v2(&self, _: &dyn ClientHost, event: &mut ScreenDrawV2Event<'_>) {
+        let live = event.pos.and_then(|pos| with_rt(|rt| rt.live_ui.get(&pos).copied()));
+        let (progress_pct, sky_boost) = if let Some(s) = live {
+            (s.pct, s.sky_boost)
+        } else {
+            (
+                event.data.first().copied().unwrap_or(0),
+                event.data.get(2).copied().unwrap_or(0) != 0,
+            )
+        };
+        gui_draw::draw_raised_bed(event.draw, event.origin, progress_pct, sky_boost);
     }
 
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
@@ -892,6 +956,16 @@ impl BlockEntityPart for RaisedBedBe {
         event.entity.data[0] = pct;
         event.entity.data[1] = growth_stage(pct);
         event.entity.data[2] = i32::from(sky_mult > 1.0);
+        with_rt(|rt| {
+            rt.live_ui.insert(
+                event.pos,
+                LiveUiSnapshot {
+                    pct,
+                    sky_boost: sky_mult > 1.0,
+                    ..LiveUiSnapshot::default()
+                },
+            );
+        });
 
         if let Some(level) = level_opt {
             world_display::sync_raised_bed_display(
@@ -952,9 +1026,12 @@ impl BlockEntityPart for CrateBe {
         })
     }
 
-    fn screen_draw(&self, _: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
-        let collecting = event.data.get(1).copied().unwrap_or(1) != 0;
-        gui_draw::draw_crate(event, collecting);
+    fn screen_draw_v2(&self, _: &dyn ClientHost, event: &mut ScreenDrawV2Event<'_>) {
+        let live = event.pos.and_then(|pos| with_rt(|rt| rt.live_ui.get(&pos).copied()));
+        let collecting = live
+            .map(|s| s.collecting)
+            .unwrap_or_else(|| event.data.get(1).copied().unwrap_or(1) != 0);
+        gui_draw::draw_crate(event.draw, event.origin, collecting);
     }
 
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
