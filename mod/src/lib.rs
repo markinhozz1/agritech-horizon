@@ -680,6 +680,8 @@ impl BlockEntityPart for PlanterBe {
             return;
         };
         if !is_valid_seed_soil(seed_id_str, soil_id_str) {
+            event.entity.data[0] = -1;
+            event.entity.data[1] = 0;
             if let Some(level) = level_opt {
                 world_display::sync_planter_display(
                     host,
@@ -691,11 +693,7 @@ impl BlockEntityPart for PlanterBe {
                     cloche_installed_now,
                 );
             }
-            *event.reply = if exported || meta_changed {
-                BlockEntityTickReply::Changed
-            } else {
-                BlockEntityTickReply::Unchanged
-            };
+            *event.reply = BlockEntityTickReply::Changed;
             return;
         }
 

@@ -121,8 +121,32 @@ pub fn soil_matches_spec(spec: &str, soil_id: &str) -> bool {
     }
 }
 
+pub fn is_any_farmland(soil_id: &str) -> bool {
+    matches!(
+        soil_id,
+        "minecraft:farmland"
+            | "farmersdelight:rich_soil_farmland"
+            | "mysticalagriculture:inferium_farmland"
+            | "mysticalagriculture:prudentium_farmland"
+            | "mysticalagriculture:tertium_farmland"
+            | "mysticalagriculture:imperium_farmland"
+            | "mysticalagriculture:supremium_farmland"
+    )
+}
+
 pub fn is_valid_soil_for_recipe(recipe: &PlanterRecipe, soil_id: &str) -> bool {
-    recipe.soils.iter().any(|spec| soil_matches_spec(spec, soil_id))
+    if recipe.soils.iter().any(|spec| soil_matches_spec(spec, soil_id)) {
+        return true;
+    }
+    // Full Mystical Agriculture integration: allow every MA seed (tiers 1..5) to grow
+    // on vanilla farmland, Farmer's Delight rich soil farmland, or any MA essence farmland.
+    // Higher-tier MA farmlands still provide much faster growth via `soil_modifier`.
+    let is_ma = recipe.seed.starts_with("mysticalagriculture:")
+        || recipe.soils.iter().any(|s| s.starts_with("#agritechtwo:ma_tier"));
+    if is_ma && is_any_farmland(soil_id) {
+        return true;
+    }
+    false
 }
 
 pub fn is_valid_seed_soil(seed_id: &str, soil_id: &str) -> bool {
@@ -356,6 +380,34 @@ mod tests {
         let drops = roll_drops(r, CLOCHE_YIELD_MULTIPLIER, &mut rng);
         assert!(!drops.is_empty());
         assert_eq!(drops[0].0, "minecraft:acacia_log");
+    }
+
+    #[test]
+    fn all_mystical_agriculture_seeds_work_on_any_farmland() {
+        let ma_recipes: Vec<_> = PLANTER_RECIPES
+            .iter()
+            .filter(|r| r.seed.starts_with("mysticalagriculture:"))
+            .collect();
+        assert!(ma_recipes.len() >= 136);
+        let farmlands = [
+            "minecraft:farmland",
+            "farmersdelight:rich_soil_farmland",
+            "mysticalagriculture:inferium_farmland",
+            "mysticalagriculture:prudentium_farmland",
+            "mysticalagriculture:tertium_farmland",
+            "mysticalagriculture:imperium_farmland",
+            "mysticalagriculture:supremium_farmland",
+        ];
+        for r in ma_recipes {
+            for soil in farmlands {
+                assert!(
+                    is_valid_seed_soil(r.seed, soil),
+                    "expected {} to grow on {}",
+                    r.seed,
+                    soil
+                );
+            }
+        }
     }
 
     #[test]

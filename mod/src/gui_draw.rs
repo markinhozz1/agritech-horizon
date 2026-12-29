@@ -20,16 +20,25 @@ pub fn draw_planter(
     event.draw.fill([ox + 6.0, oy + 4.0, 164.0, 2.0], 0xFF4AA838);
 
     // Background track for progress arrow (x=30..54, y=41)
-    event.draw.fill([ox + 30.0, oy + 41.0, 24.0, 4.0], 0xFF3A4A3A);
-    event.draw.fill([ox + 50.0, oy + 38.0, 4.0, 10.0], 0xFF3A4A3A);
+    let invalid = progress_pct < 0;
+    let track_color = if invalid { 0xFF6B2A2A } else { 0xFF3A4A3A };
+    event.draw.fill([ox + 30.0, oy + 41.0, 24.0, 4.0], track_color);
+    event.draw.fill([ox + 50.0, oy + 38.0, 4.0, 10.0], track_color);
 
-    // Dynamic filled progress bar/arrow
-    let fill_w = (24.0 * pct as f32 / 100.0).round();
-    if fill_w > 0.0 {
-        event.draw.fill([ox + 30.0, oy + 41.0, fill_w, 4.0], 0xFF62CC48);
-        if fill_w >= 20.0 {
-            event.draw.fill([ox + 50.0, oy + 38.0, 4.0, 10.0], 0xFF62CC48);
+    if invalid {
+        event.draw.text("!", [ox + 40.0, oy + 49.0], 0xFFDC6060, false);
+    } else {
+        // Dynamic filled progress bar/arrow
+        let fill_w = (24.0 * pct as f32 / 100.0).round();
+        if fill_w > 0.0 {
+            event.draw.fill([ox + 30.0, oy + 41.0, fill_w, 4.0], 0xFF62CC48);
+            if fill_w >= 20.0 {
+                event.draw.fill([ox + 50.0, oy + 38.0, 4.0, 10.0], 0xFF62CC48);
+            }
         }
+        event
+            .draw
+            .text(&format!("{pct}%"), [ox + 32.0, oy + 49.0], 0xFF404040, false);
     }
 
     // Fertilizer indicator strip under slot 2
