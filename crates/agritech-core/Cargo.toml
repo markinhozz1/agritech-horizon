@@ -1,0 +1,8 @@
+[package]
+name = "agritech-core"
+version = "4.0.0"
+edition = "2024"
+publish = false
+description = "Pure Rust domain logic and catalogs for Agritech (AT2) Horizon port."
+
+[dependencies]

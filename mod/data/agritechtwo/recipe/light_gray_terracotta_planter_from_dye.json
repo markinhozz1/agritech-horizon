@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "agritechtwo:terracotta_planter",
+    "minecraft:light_gray_dye"
+  ],
+  "result": {
+    "id": "agritechtwo:light_gray_terracotta_planter"
+  }
+}

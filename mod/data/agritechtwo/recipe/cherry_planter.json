@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "H": "minecraft:hopper",
+    "P": "minecraft:cherry_planks"
+  },
+  "pattern": [
+    "PHP",
+    "PPP"
+  ],
+  "result": {
+    "id": "agritechtwo:cherry_planter"
+  }
+}
