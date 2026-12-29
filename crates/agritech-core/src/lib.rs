@@ -95,35 +95,51 @@ pub fn slots_for_kind(kind: BlockKind) -> usize {
     }
 }
 
+/// Normalize `essence_crops:<name>` (rebranded Horizon package of Mystical Agriculture)
+/// to `mysticalagriculture:<name>` for catalog lookups so both namespaces work seamlessly.
+pub fn normalize_ma_id(id: &str) -> std::borrow::Cow<'_, str> {
+    if let Some(rest) = id.strip_prefix("essence_crops:") {
+        std::borrow::Cow::Owned(format!("mysticalagriculture:{rest}"))
+    } else {
+        std::borrow::Cow::Borrowed(id)
+    }
+}
+
 pub fn soil_modifier(item_id: &str) -> Option<f32> {
+    let norm = normalize_ma_id(item_id);
     SOIL_MODIFIERS
         .iter()
-        .find(|s| s.item_id == item_id)
+        .find(|s| s.item_id == norm.as_ref())
         .map(|s| s.growth_modifier)
 }
 
 pub fn fertilizer_data(item_id: &str) -> Option<&'static FertilizerData> {
-    FERTILIZERS.iter().find(|f| f.item_id == item_id)
+    let norm = normalize_ma_id(item_id);
+    FERTILIZERS.iter().find(|f| f.item_id == norm.as_ref())
 }
 
 pub fn find_recipe(seed_id: &str) -> Option<&'static PlanterRecipe> {
-    PLANTER_RECIPES.iter().find(|r| r.seed == seed_id)
+    let norm = normalize_ma_id(seed_id);
+    PLANTER_RECIPES.iter().find(|r| r.seed == norm.as_ref())
 }
 
 pub fn soil_matches_spec(spec: &str, soil_id: &str) -> bool {
+    let norm = normalize_ma_id(soil_id);
+    let soil = norm.as_ref();
     if spec.starts_with('#') {
         SOIL_TAGS
             .iter()
             .find(|t| t.tag == spec)
-            .is_some_and(|t| t.items.contains(&soil_id))
+            .is_some_and(|t| t.items.contains(&soil))
     } else {
-        spec == soil_id
+        spec == soil
     }
 }
 
 pub fn is_any_farmland(soil_id: &str) -> bool {
+    let norm = normalize_ma_id(soil_id);
     matches!(
-        soil_id,
+        norm.as_ref(),
         "minecraft:farmland"
             | "farmersdelight:rich_soil_farmland"
             | "mysticalagriculture:inferium_farmland"
@@ -138,10 +154,11 @@ pub fn is_valid_soil_for_recipe(recipe: &PlanterRecipe, soil_id: &str) -> bool {
     if recipe.soils.iter().any(|spec| soil_matches_spec(spec, soil_id)) {
         return true;
     }
-    // Full Mystical Agriculture integration: allow every MA seed (tiers 1..5) to grow
-    // on vanilla farmland, Farmer's Delight rich soil farmland, or any MA essence farmland.
-    // Higher-tier MA farmlands still provide much faster growth via `soil_modifier`.
+    // Full Mystical Agriculture / Essence Crops integration: allow every MA seed (tiers 1..5)
+    // to grow on vanilla farmland, Farmer's Delight rich soil farmland, or any essence farmland.
+    // Higher-tier essence farmlands still provide much faster growth via `soil_modifier`.
     let is_ma = recipe.seed.starts_with("mysticalagriculture:")
+        || recipe.seed.starts_with("essence_crops:")
         || recipe.soils.iter().any(|s| s.starts_with("#agritechtwo:ma_tier"));
     if is_ma && is_any_farmland(soil_id) {
         return true;
@@ -154,10 +171,12 @@ pub fn is_valid_seed_soil(seed_id: &str, soil_id: &str) -> bool {
 }
 
 pub fn is_valid_soil_for_any_recipe(soil_id: &str) -> bool {
-    SOIL_TAGS.iter().any(|t| t.items.contains(&soil_id))
+    let norm = normalize_ma_id(soil_id);
+    let soil = norm.as_ref();
+    SOIL_TAGS.iter().any(|t| t.items.contains(&soil))
         || PLANTER_RECIPES
             .iter()
-            .any(|r| is_valid_soil_for_recipe(r, soil_id))
+            .any(|r| is_valid_soil_for_recipe(r, soil))
 }
 
 /// Exact effective processing time in ticks matching PlanterBlockEntity / RaisedBedBlockEntity.
@@ -408,6 +427,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn essence_crops_namespace_aliases_work() {
+        assert!(find_recipe("essence_crops:amethyst_seeds").is_some());
+        assert!(find_recipe("essence_crops:diamond_seeds").is_some());
+        assert!(is_valid_seed_soil(
+            "essence_crops:amethyst_seeds",
+            "essence_crops:inferium_farmland"
+        ));
+        assert!(is_valid_seed_soil(
+            "essence_crops:diamond_seeds",
+            "essence_crops:supremium_farmland"
+        ));
+        assert!(is_valid_soil_for_any_recipe("essence_crops:prudentium_farmland"));
+        assert!(is_valid_soil_for_any_recipe("essence_crops:imperium_farmland"));
+        assert_eq!(soil_modifier("essence_crops:supremium_farmland"), Some(1.5));
+        assert!(fertilizer_data("essence_crops:mystical_fertilizer").is_some());
+        assert!(fertilizer_data("essence_crops:fertilized_essence").is_some());
     }
 
     #[test]

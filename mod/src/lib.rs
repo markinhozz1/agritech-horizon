@@ -105,7 +105,21 @@ fn flush_state(host: &mut dyn ServerHost) {
 }
 
 fn lookup_item_key(host: &dyn ServerHost, item_id: &str) -> Option<mod_api::ItemKey> {
-    let ident = Identifier::parse(item_id).ok()?;
+    if let Ok(ident) = Identifier::parse(item_id) {
+        if let Some(key) = host.item_key(&ident) {
+            return Some(key);
+        }
+    }
+    // Fallback between `mysticalagriculture:` and rebranded `essence_crops:` namespaces.
+    let alt = if let Some(rest) = item_id.strip_prefix("mysticalagriculture:") {
+        Some(format!("essence_crops:{rest}"))
+    } else {
+        item_id
+            .strip_prefix("essence_crops:")
+            .map(|rest| format!("mysticalagriculture:{rest}"))
+    };
+    let alt_id = alt?;
+    let ident = Identifier::parse(&alt_id).ok()?;
     host.item_key(&ident)
 }
 
@@ -138,7 +152,7 @@ fn insert_into_slots(
             break;
         }
         if let Some(existing) = slot {
-            if existing.item().id(host) == item_id && existing.count() < max_stack {
+            if existing.item() == key && existing.count() < max_stack {
                 let room = max_stack - existing.count();
                 let take = room.min(amount);
                 let _ = existing.grow(take);
