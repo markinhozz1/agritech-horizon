@@ -1,8 +1,12 @@
 id = "agritechtwo"
 name = "Agritech"
-version = "4.0.0.4"
+version = "4.0.0"
 description = "Agritech introduces Planters, Raised Beds and Crates to help with crop and sapling automation."
 authors = ["MisterD Modding"]
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
+
+[wasm]
+sha512 = "1515c40d2f69d09d7a81a024b93611de4d31f3a04300fed2353c5ef279d2cf474790c3b05fa1617b2d9382172dac27a732b9d7c413574620f966339ab22e9d80"
+toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"

@@ -5,7 +5,7 @@ mod catalog_gen;
 pub use catalog_gen::{BLOCKS, FERTILIZERS, PLANTER_RECIPES, SOIL_MODIFIERS, SOIL_TAGS};
 
 pub const MOD_ID: &str = "agritechtwo";
-pub const MOD_VERSION: &str = "4.0.0.4";
+pub const MOD_VERSION: &str = "4.0.0";
 
 // Exact Config.java defaults from agritechtwo-4.0.0.4+neoforge-mc-26.3.jar
 pub const PLANTER_BASE_PROCESSING_TIME: i32 = 1200;
