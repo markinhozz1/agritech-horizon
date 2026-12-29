@@ -1,0 +1,14 @@
+Agritech (AT2) for Horizon (agritechtwo)
+
+This repository and package are an unofficial Rust/WASM port of Agritech (AT2)
+4.0.0.4 for Horizon (API 0.2, Minecraft 26.3).
+
+Original project:
+- Name: Agritech (AT2)
+- Author: MisterD Modding
+- Source: https://github.com/deonjonker123/AgritechTwo
+- License: MIT License (Copyright (c) 2026 MisterD Modding)
+
+The original MIT copyright and permission notice is preserved verbatim in
+LICENSE alongside this NOTICE file in both the source repository and release
+package.
